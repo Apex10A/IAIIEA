@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, memo, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, memo, Suspense } from 'react';
 import { useSession } from "next-auth/react";
 import { redirect, usePathname, useRouter } from 'next/navigation';
 import "@/app/index.css"
@@ -48,11 +48,19 @@ const DashboardLayout = memo(({
     setIsSidebarOpen(false);
   }, []);
 
+  const isAdmin = session?.user?.userType === 'ADMIN';
+
+  useEffect(() => {
+    if (status === 'authenticated' && !isAdmin) {
+      router.replace('/admin-login');
+    }
+  }, [status, isAdmin, router]);
+
   if (status === 'loading') {
     return <LoadingDashboard/>;
   }
 
-  if (!session?.user) {
+  if (!session?.user || !isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#203A87]"></div>

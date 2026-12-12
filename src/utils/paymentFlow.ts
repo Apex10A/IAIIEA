@@ -12,6 +12,13 @@ export function getPaymentCallbackUrl(): string {
 }
 
 /** Payment id from the return URL after Squad (or similar) redirect. */
+const SUCCESS_STATUSES = new Set(["successful", "completed", "success"]);
+
+/** True when a payment gateway reported the payment as successful. */
+export function isGatewaySuccess(status: string | null | undefined): boolean {
+  return !!status && SUCCESS_STATUSES.has(status.trim().toLowerCase());
+}
+
 export function getPaymentIdFromReturnSearchParams(
   searchParams: Pick<URLSearchParams, "get">
 ): string | null {
@@ -394,7 +401,8 @@ function normalizePlanForApi(plan: string): string {
 
 export async function confirmPaymentWithId(
   paymentId: string,
-  bearerToken: string
+  bearerToken: string,
+  gateway?: { transactionId?: string | number | null; txRef?: string | null }
 ): Promise<{ status: string; message?: string }> {
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL}/confirm_payment/`,
@@ -404,7 +412,12 @@ export async function confirmPaymentWithId(
         "Content-Type": "application/json",
         Authorization: `Bearer ${bearerToken}`,
       },
-      body: JSON.stringify({ payment_id: paymentId }),
+      // transaction_id / tx_ref let the backend verify the charge with Flutterwave.
+      body: JSON.stringify({
+        payment_id: paymentId,
+        ...(gateway?.transactionId != null && { transaction_id: String(gateway.transactionId) }),
+        ...(gateway?.txRef && { tx_ref: gateway.txRef }),
+      }),
     }
   );
 

@@ -27,7 +27,6 @@ import {
 // Import types and utilities
 import { SeminarDetails, RegistrationType } from "./types";
 import { getPaymentInfo, hasPaidPlans } from "./utils";
-import { getDummyData } from "./dummyData";
 import {
   getSeminarTypeLabel,
   isFreeSeminar,
@@ -64,62 +63,30 @@ export default function SeminarPage() {
           throw new Error("No seminar ID provided");
         }
 
-        // TESTING MODE - Toggle this for testing different scenarios
-        const TESTING_MODE = false; // Set to false to use real API
-        
-        if (TESTING_MODE) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          
-          // Test different scenarios based on seminar ID
-          let dummyType: 'free' | 'paid' | 'error' = 'free';
-          
-          if (seminarId === 'free' || seminarId === '206') {
-            dummyType = 'free';
-          } else if (seminarId === 'paid' || seminarId === '204') {
-            dummyType = 'paid';
-          } else if (seminarId === 'error') {
-            dummyType = 'error';
-          } else {
-            // Default to paid for other IDs
-            dummyType = 'paid';
+        // Real API call
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/landing/seminar_details/${seminarId}`,
+          {
+            headers: session?.user?.token
+              ? {
+                  Authorization: `Bearer ${session.user.token || session.user.userData?.token}`,
+                }
+              : {},
           }
-          
-          const dummyData = getDummyData(dummyType);
-          
-          if (dummyData) {
-            setSeminar(dummyData);
-            setSeminarDate(
-              buildEventDateTime(dummyData.start_date, dummyData.start_time)
-            );
-          } else {
-            throw new Error("Seminar not found (testing error scenario)");
-          }
-        } else {
-          // Real API call
-          const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/landing/seminar_details/${seminarId}`,
-            {
-              headers: session?.user?.token
-                ? {
-                    Authorization: `Bearer ${session.user.token || session.user.userData?.token}`,
-                  }
-                : {},
-            }
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch seminar details");
+        }
+
+        const data = await response.json();
+        if (data.status === "success") {
+          setSeminar(data.data);
+          setSeminarDate(
+            buildEventDateTime(data.data.start_date, data.data.start_time)
           );
-
-          if (!response.ok) {
-            throw new Error("Failed to fetch seminar details");
-          }
-
-          const data = await response.json();
-          if (data.status === "success") {
-            setSeminar(data.data);
-            setSeminarDate(
-              buildEventDateTime(data.data.start_date, data.data.start_time)
-            );
-          } else {
-            throw new Error(data.message || "Failed to load seminar details");
-          }
+        } else {
+          throw new Error(data.message || "Failed to load seminar details");
         }
       } catch (err) {
         setError(

@@ -1,4 +1,5 @@
 "use client";
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import React, { useState, useEffect, useRef } from 'react';
 import '@/app/index.css';
 import Image from 'next/image';
@@ -299,7 +300,7 @@ const NewsPage = () => {
               </div>
               
               <div className='prose dark:prose-invert max-w-none pt-4'>
-                <div dangerouslySetInnerHTML={{ __html: selectedNews.description }} />
+                <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedNews.description) }} />
               </div>
             </div>
           </>

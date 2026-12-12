@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import React, { useState, useEffect } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Cross2Icon } from "@radix-ui/react-icons";
@@ -595,7 +596,7 @@ const NewsPage = () => {
 
                 <div 
                   className="prose max-w-none"
-                  dangerouslySetInnerHTML={{ __html: viewingNews.description }} 
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(viewingNews.description) }} 
                 />
               </div>
             )}
@@ -717,7 +718,7 @@ const NewsPage = () => {
                   
                   <div 
                     className="text-gray-600 mt-2 line-clamp-3" 
-                    dangerouslySetInnerHTML={{ __html: newsItem.description }} 
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(newsItem.description) }} 
                   />
                   
                   <div className="flex justify-end mt-4 gap-2">

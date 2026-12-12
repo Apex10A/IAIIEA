@@ -5,6 +5,28 @@ import { JWT } from "next-auth/jwt";
 // Environment variables for API URLs
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+const SERVICE_UNAVAILABLE =
+  "Login is temporarily unavailable. Please try again in a few minutes.";
+
+/**
+ * Parse the backend's JSON response. The backend sometimes answers with an
+ * empty or non-JSON body (e.g. HTTP 500 when it is down); response.json()
+ * would then throw "Unexpected end of JSON input", which users would see.
+ */
+async function readLoginResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!text.trim()) {
+    console.error(`Login API returned an empty body (HTTP ${response.status})`);
+    throw new Error(SERVICE_UNAVAILABLE);
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    console.error(`Login API returned non-JSON (HTTP ${response.status})`);
+    throw new Error(SERVICE_UNAVAILABLE);
+  }
+}
+
 // Extend the built-in Session type
 declare module "next-auth" {
   interface Session {
@@ -94,7 +116,7 @@ const authOptions: NextAuthOptions = {
             }),
           });
 
-          const data: MemberLoginResponse = await response.json();
+          const data = await readLoginResponse<MemberLoginResponse>(response);
 
           if (!response.ok || data.status === 'error') {
             throw new Error(data.error || data.message || "Authentication failed");
@@ -145,7 +167,7 @@ const authOptions: NextAuthOptions = {
             }),
           });
 
-          const data: AdminLoginResponse = await response.json();
+          const data = await readLoginResponse<AdminLoginResponse>(response);
 
           if (!response.ok || data.status === 'error') {
             throw new Error(data.error || data.message || "Authentication failed");

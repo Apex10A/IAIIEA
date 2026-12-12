@@ -478,12 +478,10 @@ const EditConferenceModal: React.FC<EditConferenceModalProps> = ({
       
       try {
         const data = JSON.parse(responseText);
-        console.log('Parsed response data:', data); // Debug log
         
         if (data.status === "success") {
           // Get token from the data object
           const token = data.data?.token || data.token;
-          console.log('Extracted token:', token); // Debug log
           
           if (!token) {
             throw new Error('No token received in response');

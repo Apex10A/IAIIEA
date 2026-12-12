@@ -10,13 +10,14 @@ import CancelPaymentDialog from './CancelPaymentDialog';
 import SuccessPaymentDialog from './SuccessPaymentDialog';
 import type { PendingPayment } from './types';
 import { inferPaymentAccessType } from '@/utils/eventCurrency';
-import type { FlutterwaveConfig } from 'flutterwave-react-v3/dist/types';
+import type { FlutterwaveConfig, FlutterWaveResponse } from 'flutterwave-react-v3/dist/types';
 import {
   buildPendingPaymentInitiateRequest,
   confirmPaymentWithId,
   enrichPendingPaymentForInitiate,
   getPaymentCallbackUrl,
   getPaymentIdFromReturnSearchParams,
+  isGatewaySuccess,
   getPaymentLinkFromInitiateResponse,
   inferPendingPaymentKindFromItem,
   postInitiatePay,
@@ -109,13 +110,26 @@ const PaymentPage: React.FC = () => {
     if (!paymentId || !bearerToken) return;
     if (confirmedReturnRef.current === paymentId) return;
 
+    const gatewayStatus = searchParams.get('status');
+    if (gatewayStatus && !isGatewaySuccess(gatewayStatus)) {
+      confirmedReturnRef.current = paymentId;
+      showToast.error('Payment was not completed');
+      router.replace('/members-dashboard?tab=payment');
+      return;
+    }
+    const transactionId = searchParams.get('transaction_id');
+    const txRef = searchParams.get('tx_ref');
+
     confirmedReturnRef.current = paymentId;
 
     const completeReturnPayment = async () => {
       setConfirmingReturn(true);
       let confirmed = false;
       try {
-        const result = await confirmPaymentWithId(paymentId, bearerToken);
+        const result = await confirmPaymentWithId(paymentId, bearerToken, {
+          transactionId,
+          txRef,
+        });
 
         if (result.status === 'success') {
           confirmed = true;
@@ -244,14 +258,23 @@ const PaymentPage: React.FC = () => {
     setFlutterwavePaymentId(null);
   };
 
-  const handleFlutterwaveSuccess = async () => {
+  const handleFlutterwaveSuccess = async (response: FlutterWaveResponse) => {
     const paymentId = flutterwavePaymentId;
     clearFlutterwaveCheckout();
 
     if (!paymentId || !bearerToken) return;
 
+    if (!isGatewaySuccess(response?.status)) {
+      setProcessingStates((prev) => ({ ...prev, [paymentId]: false }));
+      showToast.error('Payment was not completed');
+      return;
+    }
+
     try {
-      const result = await confirmPaymentWithId(paymentId, bearerToken);
+      const result = await confirmPaymentWithId(paymentId, bearerToken, {
+        transactionId: response.transaction_id,
+        txRef: response.tx_ref,
+      });
       if (result.status === 'success') {
         showToast.success('Payment confirmed successfully');
         await fetchPendingPayments();
